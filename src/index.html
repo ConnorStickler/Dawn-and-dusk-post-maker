@@ -95,6 +95,11 @@ details.more .sty{border:0;border-top:2px dashed var(--mint);border-radius:0 0 1
 .nav .go:hover{background:#2a4a44}
 @media(max-width:979px){.pv{position:sticky;top:0;z-index:5;background:var(--ground);padding:8px 0}.stage{padding:8px}canvas#c{width:auto;max-width:100%;max-height:40vh}.hint{font-size:14px;margin:0}}
 @media(max-width:560px){.hint{display:none}.prog button{font-size:0;min-height:44px}.prog button b{font-size:15px}.panel h2{font-size:25px}}
+#ptools{position:absolute;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:rgba(35,35,35,.88);border-radius:18px;max-width:100%;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#ptools button{min-width:48px;min-height:48px;border:0;border-radius:12px;background:#fff;color:#232323;font-family:Quicksand;font-weight:700;font-size:16px;padding:4px 12px;cursor:pointer}
+#ptools button[data-pt=in],#ptools button[data-pt=out]{font-size:26px}
+#ptools button[data-pt=done]{background:var(--sage);color:#fff}
+#ptools.hidden{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -106,8 +111,8 @@ details.more .sty{border:0;border-top:2px dashed var(--mint);border-radius:0 0 1
 </header>
 <main>
   <section class="pv">
-    <div class="stage"><div class="cw" id="cw"><canvas id="c" width="1080" height="1350" aria-label="The post being built"></canvas><textarea id="ed" class="hidden" rows="1" aria-label="Edit text"></textarea></div></div>
-    <p class="hint" id="hint">Tap any text on the post to change it. Drag a photo to move it.</p>
+    <div class="stage"><div class="cw" id="cw"><canvas id="c" width="1080" height="1350" aria-label="The post being built"></canvas><textarea id="ed" class="hidden" rows="1" aria-label="Edit text"></textarea><div id="ptools" class="hidden" role="toolbar" aria-label="Photo tools"><button data-pt="out" aria-label="Zoom out">&minus;</button><button data-pt="in" aria-label="Zoom in">+</button><button data-pt="rot">Rotate</button><button data-pt="fit">Reset</button><button data-pt="chg">Change</button><button data-pt="del">Remove</button><button data-pt="done">Done</button></div></div></div>
+    <p class="hint" id="hint">Tap any text on the post to change it. Tap a photo to zoom, move, rotate or change it.</p>
     <div class="msg" id="msg" role="status"></div>
   </section>
 
@@ -126,7 +131,7 @@ details.more .sty{border:0;border-top:2px dashed var(--mint);border-radius:0 0 1
 
     <div class="panel" data-step="1">
       <h2>Add the photos</h2>
-      <p class="lead">Tap a photo box on the post, or use the buttons below. Drag a photo on the post to move it.</p>
+      <p class="lead">Tap a photo box on the post to add a picture. Then tap the photo to zoom, rotate or change it, and drag it to move it. Two fingers pinch to zoom on a phone.</p>
       <div class="ph" id="photos"></div>
     </div>
 
@@ -307,6 +312,8 @@ function draw(exp){
  if(vis(3))drawFacts(RG.facts);else ghost(RG.facts,'Dog facts');
  if(vis(4))drawCta(RG.cta);else ghost(RG.cta,'Call to action');
  drawFoot(W,H);
+ if(!EXP&&SEL!=null&&RG.ph[SEL]&&IMG[SEL]){const r=RG.ph[SEL];X.save();X.lineWidth=8;X.strokeStyle='#E8B04B';if(r.circle){X.beginPath();X.arc(r.x+r.w/2,r.y+r.h/2,r.w/2+6,0,7)}else rr(r.x-6,r.y-6,r.w+12,r.h+12,20);X.stroke();X.restore()}
+ if(!EXP)placeTools();
  if(!EXP){const on=[null,RG.ph,[RG.head],[RG.facts],[RG.cta],null][STEP];if(on)on.forEach(r=>{X.save();X.setLineDash([18,12]);X.lineWidth=6;X.strokeStyle=lum(S.bg)>.5?'#335A53':'#C6E1DA';if(r.circle){X.beginPath();X.arc(r.x+r.w/2,r.y+r.h/2,r.w/2+10,0,7)}else rr(r.x-10,r.y-10,r.w+20,r.h+20,24);X.stroke();X.restore()})}
 }
 function ghost(r,t){X.save();X.setLineDash([14,12]);X.lineWidth=4;const c=lum(S.bg)>.5?'rgba(35,35,35,.28)':'rgba(255,255,255,.4)';X.strokeStyle=c;rr(r.x,r.y,r.w,r.h,26);X.stroke();X.fillStyle=c;X.font='700 40px Quicksand';X.textAlign='center';X.fillText(t,r.x+r.w/2,r.y+r.h/2+14);X.restore();X.textAlign='left'}
@@ -407,18 +414,37 @@ function drawFoot(W,H){
 let slot=0;
 function pick(i){slot=i;$('#file').value='';$('#file').click()}
 function loadImg(file,max=2200){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.width,im.height));if(sc<1){const c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)}else res(im)};im.onerror=rej;im.src=u})}
-$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{IMG[slot]=await loadImg(f);S.ph[slot]={z:1,fx:.5,fy:.5};photosUI();draw();commit()}catch(err){say('That photo could not be opened. Try another one.')}};
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{IMG[slot]=await loadImg(f);S.ph[slot]={z:1,fx:.5,fy:.5};photosUI();select(slot);commit()}catch(err){say('That photo could not be opened. Try another one.')}};
 
-/* drag on canvas */
-let drag=null;
+/* photo editing on the post: drag to move, pinch or wheel to zoom, toolbar on the photo */
+let drag=null,SEL=null;const PTR=new Map();let pinch=null;
 function cpt(e){const b=C.getBoundingClientRect();return{x:(e.clientX-b.left)*C.width/b.width,y:(e.clientY-b.top)*C.height/b.height}}
-C.addEventListener('pointerdown',e=>{if(!RG)return;const p=cpt(e);
+function photoAt(p){return RG?RG.ph.findIndex(r=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h):-1}
+function zoomBy(i,f){S.ph[i].z=Math.max(1,Math.min(4,+(S.ph[i].z*f).toFixed(3)));draw();commit();const z=document.querySelector(`[data-zoom="${i}"]`);if(z)z.value=S.ph[i].z}
+function select(i){SEL=i;placeTools();draw()}
+function placeTools(){const T=$('#ptools');if(SEL==null||!RG||!RG.ph[SEL]||!IMG[SEL]){T.classList.add('hidden');return}
+ const r=RG.ph[SEL],cb=C.getBoundingClientRect(),wb=$('#cw').getBoundingClientRect(),sc=cb.width/C.width;T.classList.remove('hidden');
+ const tw=T.offsetWidth,th=T.offsetHeight;const top=cb.top-wb.top+r.y*sc,bot=cb.top-wb.top+(r.y+r.h)*sc;let l=cb.left-wb.left+(r.x+r.w/2)*sc-tw/2,t=bot+10;
+ if(t+th>wb.height)t=top-th-10;if(t<0)t=bot-th-8;l=Math.max(0,Math.min(wb.width-tw,l));T.style.left=l+'px';T.style.top=t+'px'}
+C.addEventListener('pointerdown',e=>{if(!RG)return;const p=cpt(e);PTR.set(e.pointerId,p);
+ if(PTR.size===2&&drag){const [a,b]=[...PTR.values()];pinch={i:drag.i,d:Math.hypot(a.x-b.x,a.y-b.y),z:S.ph[drag.i].z};return}
  const t=[...HB].reverse().find(h=>p.x>=h.x-8&&p.x<=h.x+h.w+8&&p.y>=h.y-8&&p.y<=h.y+h.h+8);
- if(t){e.preventDefault();if(t.k==='logo'){setStep(5);return}if(t.k==='icon'){setStep(3);const pk=$(`[data-pk="${t.i}"]`);if(pk){pk.classList.remove('hidden');pk.scrollIntoView({block:'nearest',behavior:'smooth'})}return}openEd(t);return}const i=RG.ph.findIndex(r=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h);if(i<0)return;
- if(!IMG[i]){pick(i);return}drag={i,x:p.x,y:p.y,moved:false};C.setPointerCapture(e.pointerId);C.style.cursor='grabbing'});
-C.addEventListener('pointermove',e=>{if(!drag)return;const p=cpt(e),i=drag.i,r=RG.ph[i].inner,c=cover(r,i);const sx=c.dw-r.w,sy=c.dh-r.h;
+ if(t){e.preventDefault();select(null);if(t.k==='logo'){setStep(5);return}if(t.k==='icon'){setStep(3);const pk=$(`[data-pk="${t.i}"]`);if(pk){pk.classList.remove('hidden');pk.scrollIntoView({block:'nearest',behavior:'smooth'})}return}openEd(t);return}
+ const i=photoAt(p);if(i<0){select(null);return}
+ if(!IMG[i]){pick(i);return}if(SEL!==i)select(i);drag={i,x:p.x,y:p.y,moved:false};C.setPointerCapture(e.pointerId);C.style.cursor='grabbing'});
+C.addEventListener('pointermove',e=>{if(!PTR.has(e.pointerId))return;const p=cpt(e);PTR.set(e.pointerId,p);
+ if(pinch&&PTR.size===2){const [a,b]=[...PTR.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);S.ph[pinch.i].z=Math.max(1,Math.min(4,pinch.z*d/pinch.d));draw();return}
+ if(!drag)return;const i=drag.i,r=RG.ph[i].inner,c=cover(r,i);const sx=c.dw-r.w,sy=c.dh-r.h;
  if(sx>1)S.ph[i].fx=Math.max(0,Math.min(1,S.ph[i].fx-(p.x-drag.x)/sx));if(sy>1)S.ph[i].fy=Math.max(0,Math.min(1,S.ph[i].fy-(p.y-drag.y)/sy));drag.x=p.x;drag.y=p.y;drag.moved=true;draw()});
-const end=()=>{if(drag&&drag.moved)commit();drag=null;C.style.cursor='grab'};C.addEventListener('pointerup',end);C.addEventListener('pointercancel',end);
+const end=e=>{PTR.delete(e.pointerId);if(pinch){if(PTR.size<2){pinch=null;commit();const z=document.querySelector(`[data-zoom="${drag?drag.i:SEL}"]`);if(z&&SEL!=null)z.value=S.ph[SEL].z}}
+ if(PTR.size===0){if(drag&&drag.moved)commit();drag=null;C.style.cursor='grab'}};
+C.addEventListener('pointerup',end);C.addEventListener('pointercancel',end);
+C.addEventListener('wheel',e=>{const i=photoAt(cpt(e));if(i<0||!IMG[i])return;e.preventDefault();if(SEL!==i)select(i);zoomBy(i,e.deltaY<0?1.06:1/1.06)},{passive:false});
+function rotate(i){const im=IMG[i],c=document.createElement('canvas');c.width=im.height;c.height=im.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(im,0,0);IMG[i]=c;S.ph[i]={z:1,fx:.5,fy:.5};photosUI();draw();commit()}
+$('#ptools').addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(!b||SEL==null)return;const a=b.dataset.pt,i=SEL;
+ if(a==='in')zoomBy(i,1.15);else if(a==='out')zoomBy(i,1/1.15);else if(a==='rot')rotate(i);else if(a==='fit'){S.ph[i]={z:1,fx:.5,fy:.5};draw();commit();photosUI()}
+ else if(a==='chg')pick(i);else if(a==='del'){IMG[i]=null;select(null);photosUI()}else if(a==='done')select(null)});
+addEventListener('resize',placeTools);
 
 /* ---------- UI build ---------- */
 function photosUI(){
@@ -524,7 +550,7 @@ const STEPS=['Layout','Photos','Name','Facts','Message','Finish'];
 const NEXT=['Next: add photos','Next: name and title','Next: dog facts','Next: call to action','Next: colours and download',''];
 let STEP=0,REACH=0;
 try{const st=JSON.parse(localStorage.getItem(KEY+'-step')||'null');if(st){STEP=st.s;REACH=st.r}}catch(e){}
-function setStep(n){STEP=Math.max(0,Math.min(5,n));REACH=Math.max(REACH,STEP);try{localStorage.setItem(KEY+'-step',JSON.stringify({s:STEP,r:REACH}))}catch(e){}
+function setStep(n){if(typeof SEL!=='undefined'&&SEL!=null){SEL=null;$('#ptools').classList.add('hidden')}STEP=Math.max(0,Math.min(5,n));REACH=Math.max(REACH,STEP);try{localStorage.setItem(KEY+'-step',JSON.stringify({s:STEP,r:REACH}))}catch(e){}
  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',+p.dataset.step===STEP));
  $('#prog').innerHTML=STEPS.map((t,i)=>`<button data-go="${i}" class="${i<=REACH?'done':''}" ${i===STEP?'aria-current="step"':''}><b>${i+1}</b>${t}</button>`).join('');
  $('#back').style.visibility=STEP?'visible':'hidden';$('#next').classList.toggle('hidden',STEP===5);$('#next').textContent=NEXT[STEP];
