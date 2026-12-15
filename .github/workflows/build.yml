@@ -5,8 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  pages: write
-  id-token: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,11 +12,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build web page
         run: python3 build.py
-      - uses: actions/configure-pages@v5
-        continue-on-error: true
-      - uses: actions/upload-pages-artifact@v3
+      - name: Publish web page to the gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: dist
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          force_orphan: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -45,13 +44,3 @@ jobs:
           body: Install DD-Post-Maker.apk on an Android phone (allow installs from this source when asked).
           files: DD-Post-Maker.apk
           make_latest: true
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
